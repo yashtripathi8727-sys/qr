@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Code Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fb;
+        }
+        /* Custom styles for the QR code container to ensure it centers the canvas/image */
+        #qrcode-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 1rem;
+            min-height: 250px; /* Ensure space even if code hasn't rendered yet */
+        }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+</head>
+<body class="min-h-screen flex items-start justify-center p-4 sm:p-8">
+
+    <div class="w-full max-w-md bg-white p-6 md:p-8 rounded-xl shadow-2xl space-y-6">
+        <header class="text-center">
+            <h1 class="text-3xl font-extrabold text-gray-800">QR Code Studio</h1>
+            <p class="text-sm text-gray-500 mt-1">Generate and Download Your Code</p>
+        </header>
+
+        <div>
+            <label for="qr-input" class="block text-sm font-medium text-gray-700 mb-2">
+                Enter Text or URL
+            </label>
+            <textarea
+                id="qr-input"
+                rows="3"
+                placeholder="e.g., https://google.com or Your secret message"
+                class="w-full p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150 ease-in-out resize-none text-base"
+                maxlength="500"
+            >https://forms.gle/ReytXwGhAstJ5dWZ6</textarea>
+        </div>
+
+        <div class="bg-gray-50 p-4 rounded-lg border border-gray-200">
+            <div id="qrcode-container" class="transition-all duration-300">
+                <p id="initial-message" class="text-gray-400 italic">Start typing to generate the code.</p>
+            </div>
+        </div>
+
+        <div class="flex flex-col space-y-4 pt-2">
+            <button id="generate-button" class="w-full py-3 bg-blue-600 text-white font-semibold rounded-lg shadow-md hover:bg-blue-700 transition duration-150 ease-in-out focus:outline-none focus:ring-4 focus:ring-blue-500 focus:ring-opacity-50 text-lg">
+                Generate QR Code
+            </button>
+            <button id="download-button" class="w-full py-3 bg-green-500 text-white font-semibold rounded-lg shadow-md hover:bg-green-600 transition duration-150 ease-in-out focus:outline-none focus:ring-4 focus:ring-green-500 focus:ring-opacity-50 text-lg disabled:opacity-50" disabled>
+                Download PNG
+            </button>
+            <p id="error-message" class="text-red-500 text-sm hidden text-center mt-2 font-medium"></p>
+        </div>
+
+    </div>
+
+    <script>
+        // Use an empty string for the API key as it's not needed for this client-side task
+        const apiKey = "";
+
+        let qrcode = null;
+        const inputElement = document.getElementById('qr-input');
+        const container = document.getElementById('qrcode-container');
+        const generateButton = document.getElementById('generate-button');
+        const downloadButton = document.getElementById('download-button');
+        const initialMessage = document.getElementById('initial-message');
+        const errorMessage = document.getElementById('error-message');
+
+        /**
+         * Clears the current QR code display.
+         */
+        function clearQRCode() {
+            container.innerHTML = '';
+            initialMessage.style.display = 'block';
+            downloadButton.disabled = true;
+            downloadButton.classList.add('disabled:opacity-50');
+            errorMessage.classList.add('hidden');
+        }
+
+        /**
+         * Generates and renders the QR code based on the input text.
+         */
+        function generateQRCode() {
+            const text = inputElement.value.trim();
+            errorMessage.classList.add('hidden');
+
+            if (!text) {
+                clearQRCode();
+                return;
+            }
+
+            // Clear previous content and hide initial message
+            container.innerHTML = '';
+            initialMessage.style.display = 'none';
+            
+            try {
+                // Initialize QRCode instance. It appends the canvas/img element to the container.
+                // We recreate the QRCode object each time to handle new content correctly.
+                qrcode = new QRCode(container, {
+                    text: text,
+                    width: 200,
+                    height: 200,
+                    colorDark : "#000000",
+                    colorLight : "#ffffff",
+                    correctLevel : QRCode.CorrectLevel.H
+                });
+
+                // Since qrcode.js might take a moment to render the image/canvas,
+                // we enable the download button after a small delay.
+                setTimeout(() => {
+                    downloadButton.disabled = false;
+                    downloadButton.classList.remove('disabled:opacity-50');
+                }, 100);
+
+            } catch (error) {
+                console.error("QR Code Generation Error:", error);
+                errorMessage.textContent = "Error generating QR code. Please check your input.";
+                errorMessage.classList.remove('hidden');
+                clearQRCode();
+            }
+        }
+
+        /**
+         * Handles the download functionality.
+         */
+        function downloadQRCode() {
+            const imgElement = container.querySelector('img');
+            const canvasElement = container.querySelector('canvas');
+
+            let dataURL = null;
+            
+            // Create a filename based on the content, limited for cleanliness
+            const contentSnippet = inputElement.value.trim().substring(0, 30).replace(/[^a-zA-Z0-9]/g, '_');
+            const filename = `qrcode_${contentSnippet}.png`;
+
+            if (imgElement) {
+                // qrcode.js generates an IMG element in some cases (e.g., when the browser doesn't support canvas)
+                dataURL = imgElement.src;
+            } else if (canvasElement) {
+                // Default case: qrcode.js generates a CANVAS element
+                dataURL = canvasElement.toDataURL("image/png");
+            }
+
+            if (dataURL) {
+                // Create a temporary link element
+                const a = document.createElement('a');
+                a.href = dataURL;
+                a.download = filename; // Set the download filename
+                document.body.appendChild(a);
+                a.click(); // Programmatically click the link to trigger download
+                document.body.removeChild(a); // Clean up
+            } else {
+                errorMessage.textContent = "Could not find QR code image data for download.";
+                errorMessage.classList.remove('hidden');
+            }
+        }
+
+        // --- Event Listeners ---
+
+        // Generate on button click
+        generateButton.addEventListener('click', generateQRCode);
+
+        // Generate when Enter is pressed in the textarea (optional, but good UX)
+        inputElement.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault(); // Prevent new line
+                generateQRCode();
+            }
+        });
+        
+        // Generate immediately on input change (real-time generation)
+        inputElement.addEventListener('input', generateQRCode);
+
+
+        // Download on button click
+        downloadButton.addEventListener('click', downloadQRCode);
+
+        // Initial generation on window load (this will run immediately due to the pre-filled text)
+        window.onload = generateQRCode;
+    </script>
+
+</body>
+</html>
+
